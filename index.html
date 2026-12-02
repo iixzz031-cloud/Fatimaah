@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جدول المذاكرة الذكي | Smart Study Planner</title>
+    
+    <!-- استدعاء خط Tajawal و Cairo من Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    
+    <!-- استدعاء Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- استدعاء أيقونات Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- استدعاء مكتبة Tone.js للتنبيهات الصوتية لمؤقت بومودورو -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'Cairo', 'sans-serif'],
+                        display: ['Cairo', 'Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* تخصيص شريط التمرير ليكون أنيقاً */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(107, 114, 128, 0.8);
+        }
+
+        /* تأثيرات حركية سلسة */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-card {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col font-sans">
+
+    <!-- شريط الإشعارات العائم (Toast Notification) -->
+    <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- الشريط العلوي (Navbar) -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 glass-card border-b border-slate-200 dark:border-slate-800 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- الشعار والعنوان -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
+                    <i data-lucide="brain-circuit" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold font-display bg-clip-text text-transparent bg-gradient-to-l from-primary-600 to-indigo-500 dark:from-primary-400 dark:to-indigo-300">
+                        مُنظّم المذاكرة الذكي
+                    </h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">خطط بذكاء، أنجز بتفوق</p>
+                </div>
+            </div>
+
+            <!-- أزرار التحكم السريعة -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- زر التوليد الذكي -->
+                <button onclick="generateSmartSchedule()" class="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-l from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-primary-500/20 transition-all active:scale-95">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>توليد جدول ذكي</span>
+                </button>
+
+                <!-- زر تحميل بيانات تجريبية -->
+                <button onclick="loadDemoData()" title="تحميل بيانات تجريبية" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="database" class="w-4 h-4 text-emerald-500"></i>
+                    <span class="hidden md:inline">بيانات تجريبية</span>
+                </button>
+
+                <!-- زر إعادة ضبط الكل -->
+                <button onclick="openConfirmModal()" title="إعادة ضبط الجدول" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/50 text-slate-700 hover:text-rose-600 dark:text-slate-200 dark:hover:text-rose-400 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">تصفير</span>
+                </button>
+
+                <!-- زر الوضع الليلي / النهاري -->
+                <button id="theme-toggle" onclick="toggleTheme()" aria-label="تبديل المظهر" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-400 transition-colors">
+                    <i id="theme-icon-dark" data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
+                    <i id="theme-icon-light" data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. لوحة الإحصائيات السريعة -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- إجمالي الساعات المجدولة -->
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="calendar-clock" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">الساعات المجدولة</p>
+                    <h3 id="stat-scheduled" class="text-2xl font-extrabold font-display text-slate-800 dark:text-white mt-0.5">0 <span class="text-xs font-normal text-slate-400">ساعة</span></h3>
+                </div>
+            </div>
+
+            <!-- الساعات المنجزة -->
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">الساعات المنجزة</p>
+                    <h3 id="stat-completed" class="text-2xl font-extrabold font-display text-slate-800 dark:text-white mt-0.5">0 <span class="text-xs font-normal text-slate-400">ساعة</span></h3>
+                </div>
+            </div>
+
+            <!-- نسبة الإنجاز الكلية -->
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="trending-up" class="w-6 h-6"></i>
+                </div>
+                <div class="flex-1">
+                    <div class="flex justify-between items-center">
+                        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">نسبة الإنجاز الكلية</p>
+                        <span id="stat-percentage" class="text-sm font-extrabold text-purple-600 dark:text-purple-400">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full mt-2 overflow-hidden">
+                        <div id="stat-progress-bar" class="bg-gradient-to-l from-purple-600 to-indigo-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- عدد المواد النشطة -->
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">المواد الدراسية</p>
+                    <h3 id="stat-subjects" class="text-2xl font-extrabold font-display text-slate-800 dark:text-white mt-0.5">0 <span class="text-xs font-normal text-slate-400">مواد</span></h3>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشبكة الرئيسية: الشريط الجانبي (مؤقت بومودورو + المواد) والجدول الأسبوعي -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- العمود الجانبي (4 أعمدة على الشاشات الكبيرة) -->
+            <aside class="lg:col-span-4 space-y-6">
+                
+                <!-- 2. مؤقت بومودورو (Pomodoro Timer) -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-sm relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="timer" class="w-5 h-5 text-rose-500"></i>
+                            <h2 class="font-bold font-display text-base text-slate-800 dark:text-white">مؤقت التركيز (بومودورو)</h2>
+                        </div>
+                        <span id="pomo-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                            جلسة مذاكرة
+                        </span>
+                    </div>
+
+                    <!-- أزرار التبديل بين وضع المذاكرة والراحة -->
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-4">
+                        <button id="btn-mode-study" onclick="setPomodoroMode('study')" class="py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm transition-all">
+                            مذاكرة (25 د)
+                        </button>
+                        <button id="btn-mode-break" onclick="setPomodoroMode('break')" class="py-1.5 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-all">
+                            استراحة (5 د)
+                        </button>
+                    </div>
+
+                    <!-- شاشة عرض الوقت -->
+                    <div class="text-center py-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-100 dark:border-slate-800/80 mb-4">
+                        <div id="pomo-display" class="text-5xl font-extrabold font-display tracking-wider text-slate-800 dark:text-white tabular-nums">
+                            25:00
+                        </div>
+                        <p id="pomo-subtitle" class="text-xs text-slate-400 mt-1">جاهز للبدء في التركيز العميق؟</p>
+                    </div>
+
+                    <!-- أزرار التحكم بالمؤقت -->
+                    <div class="flex items-center justify-center gap-3">
+                        <button id="pomo-start-btn" onclick="togglePomodoro()" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-rose-500/20 transition-all active:scale-95">
+                            <i id="pomo-play-icon" data-lucide="play" class="w-4 h-4 fill-current"></i>
+                            <span id="pomo-start-text">ابدأ الآن</span>
+                        </button>
+                        <button onclick="resetPomodoro()" title="إعادة ضبط المؤقت" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">
+                            <i data-lucide="rotate-cw" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. إدارة المواد الدراسية -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="layers" class="w-5 h-5 text-primary-600 dark:text-primary-400"></i>
+                            <h2 class="font-bold font-display text-base text-slate-800 dark:text-white">المواد الدراسية</h2>
+                        </div>
+                        <button onclick="openSubjectModal()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 dark:bg-primary-950/60 dark:hover:bg-primary-900/60 text-primary-600 dark:text-primary-400 flex items-center gap-1 transition-colors">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>إضافة مادة</span>
+                        </button>
+                    </div>
+
+                    <!-- قائمة المواد -->
+                    <div id="subjects-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                        <!-- يتم تعبئتها بواسطة JavaScript -->
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- القسم الرئيسي: الجدول الأسبوعي التفاعلي (8 أعمدة على الشاشات الكبيرة) -->
+            <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <h2 class="font-bold font-display text-lg text-slate-800 dark:text-white flex items-center gap-2">
+                            <i data-lucide="calendar-days" class="w-5 h-5 text-primary-600 dark:text-primary-400"></i>
+                            <span>الجدول الأسبوعي التفاعلي</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">اضغط على علامة (+) في أي فترة لإضافة جلسة مذاكرة، أو حدد الجلسة كمكتملة.</p>
+                    </div>
+                    
+                    <button onclick="openSessionModal()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-primary-600 dark:hover:bg-primary-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>جلسة جديدة</span>
+                    </button>
+                </div>
+
+                <!-- حاوية الجدول المتجاوب -->
+                <div class="overflow-x-auto pb-2">
+                    <table class="w-full min-w-[780px] border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="w-28 p-3 text-right text-xs font-extrabold text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/50 rounded-tr-xl border-b border-slate-200 dark:border-slate-800">
+                                    الفترة / اليوم
+                                </th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">الأحد</th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">الإثنين</th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">الثلاثاء</th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">الأربعاء</th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">الخميس</th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">الجمعة</th>
+                                <th class="p-3 text-center text-xs font-extrabold text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-800/50 rounded-tl-xl border-b border-slate-200 dark:border-slate-800">السبت</th>
+                            </tr>
+                        </thead>
+                        <tbody id="schedule-grid-body" class="divide-y divide-slate-100 dark:divide-slate-800/80">
+                            <!-- يتم بناء صفوف الفترات الزمنية ديناميكياً عبر JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- نافذة منبثقة: إضافة / تعديل مادة دراسية -->
+    <div id="subject-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold font-display text-slate-800 dark:text-white">إضافة مادة دراسية جديدة</h3>
+                <button onclick="closeSubjectModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="subject-form" onsubmit="handleAddSubject(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">اسم المادة</label>
+                    <input type="text" id="subj-name" required placeholder="مثال: الرياضيات، الفيزياء، البرمجة..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">مستوى الأولوية</label>
+                        <select id="subj-priority" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="high">عالي (مهم جداً)</option>
+                            <option value="medium" selected>متوسط</option>
+                            <option value="low">منخفض</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">الساعات المستهدفة أسبوعياً</label>
+                        <input type="number" id="subj-hours" min="1" max="40" step="0.5" value="4" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">لون المادة المميز</label>
+                    <div class="flex flex-wrap gap-2.5" id="color-picker-group">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#6366f1" class="sr-only peer" checked>
+                            <span class="block w-8 h-8 rounded-full bg-indigo-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-indigo-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#10b981" class="sr-only peer">
+                            <span class="block w-8 h-8 rounded-full bg-emerald-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-emerald-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#f59e0b" class="sr-only peer">
+                            <span class="block w-8 h-8 rounded-full bg-amber-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-amber-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#ec4899" class="sr-only peer">
+                            <span class="block w-8 h-8 rounded-full bg-pink-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-pink-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#06b6d4" class="sr-only peer">
+                            <span class="block w-8 h-8 rounded-full bg-cyan-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-cyan-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#8b5cf6" class="sr-only peer">
+                            <span class="block w-8 h-8 rounded-full bg-violet-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-violet-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="subj-color" value="#f43f5e" class="sr-only peer">
+                            <span class="block w-8 h-8 rounded-full bg-rose-500 peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-rose-500 dark:peer-checked:ring-offset-slate-900 transition-all"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeSubjectModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-md shadow-primary-500/20">حفظ المادة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة منبثقة: إضافة / تعديل جلسة مذاكرة -->
+    <div id="session-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="session-modal-title" class="text-lg font-extrabold font-display text-slate-800 dark:text-white">إضافة جلسة مذاكرة</h3>
+                <button onclick="closeSessionModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="session-form" onsubmit="handleSaveSession(event)" class="space-y-4">
+                <input type="hidden" id="session-id">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">المادة الدراسية</label>
+                    <select id="session-subject" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <!-- يتم تعبئتها بالمواد المضافة -->
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">اليوم</label>
+                        <select id="session-day" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="0">الأحد</option>
+                            <option value="1">الإثنين</option>
+                            <option value="2">الثلاثاء</option>
+                            <option value="3">الأربعاء</option>
+                            <option value="4">الخميس</option>
+                            <option value="5">الجمعة</option>
+                            <option value="6">السبت</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">الفترة الزمنية</label>
+                        <select id="session-period" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="morning">صباحاً (08:00 - 11:00)</option>
+                            <option value="noon">ظهراً (12:00 - 03:00)</option>
+                            <option value="afternoon">عصراً (04:00 - 07:00)</option>
+                            <option value="evening">مساءً (08:00 - 11:00)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">وقت البدء</label>
+                        <input type="time" id="session-start" value="16:00" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">وقت الانتهاء</label>
+                        <input type="time" id="session-end" value="17:30" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">موضوع الدرس / ملاحظة</label>
+                    <input type="text" id="session-note" placeholder="مثال: مراجعة الفصل الأول وحل تمارين..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                </div>
+
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeSessionModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-md shadow-primary-500/20">حفظ الجلسة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد تصفير البيانات (بديل آمن عن confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 shadow-2xl text-center fade-in">
+            <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-extrabold font-display text-slate-800 dark:text-white mb-1">تصفير الجدول بالكامل؟</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">سيتم حذف جميع المواد والجلسات المحفوظة. لا يمكن التراجع عن هذه الخطوة.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">تراجع</button>
+                <button onclick="clearAllData()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-500/20">نعم، احذف الكل</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- المنطق البرمجي للتطبيق (JavaScript) -->
+    <script>
+        // ==========================================
+        // 1. إدارة الحالة والبيانات (State Management)
+        // ==========================================
+        const STORAGE_KEY = 'smart_study_planner_v1';
+        const THEME_KEY = 'smart_study_theme';
+
+        const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        const PERIODS = [
+            { id: 'morning', label: 'صباحاً', timeRange: '08:00 - 11:00', defaultStart: '08:30', defaultEnd: '10:00', icon: 'sunrise' },
+            { id: 'noon', label: 'ظهراً', timeRange: '12:00 - 03:00', defaultStart: '13:00', defaultEnd: '14:30', icon: 'sun' },
+            { id: 'afternoon', label: 'عصراً', timeRange: '04:00 - 07:00', defaultStart: '16:00', defaultEnd: '17:30', icon: 'cloud-sun' },
+            { id: 'evening', label: 'مساءً', timeRange: '08:00 - 11:00', defaultStart: '20:00', defaultEnd: '21:30', icon: 'moon-star' }
+        ];
+
+        let state = {
+            subjects: [],
+            sessions: []
+        };
+
+        // تهيئة التطبيق عند التحميل
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadState();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        // ==========================================
+        // 2. نظام المظهر (الوضع الليلي / النهاري)
+        // ==========================================
+        function initTheme() {
+            const savedTheme = localStorage.getItem(THEME_KEY);
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.classList.toggle('dark');
+            const isDark = html.classList.contains('dark');
+            localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+            showToast(isDark ? 'تم تفعيل الوضع الليلي المريح' : 'تم تفعيل الوضع النهاري', 'info');
+        }
+
+        // ==========================================
+        // 3. الحفظ والتحميل من LocalStorage
+        // ==========================================
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('خطأ في حفظ البيانات:', e);
+            }
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    state = JSON.parse(raw);
+                } else {
+                    // تحميل بيانات تجريبية تلقائياً لأول زيارة لتجربة غنية مباشرة
+                    loadDemoData(true);
+                }
+            } catch (e) {
+                console.error('خطأ في قراءة البيانات:', e);
+            }
+        }
+
+        function loadDemoData(silent = false) {
+            state = {
+                subjects: [
+                    { id: 'sub_1', name: 'الرياضيات المتقدمة', color: '#6366f1', priority: 'high', targetHours: 6 },
+                    { id: 'sub_2', name: 'الفيزياء الحديثة', color: '#10b981', priority: 'high', targetHours: 5 },
+                    { id: 'sub_3', name: 'البرمجة والخوارزميات', color: '#06b6d4', priority: 'medium', targetHours: 4 },
+                    { id: 'sub_4', name: 'اللغة الإنجليزية', color: '#f59e0b', priority: 'low', targetHours: 3 }
+                ],
+                sessions: [
+                    { id: 'ses_1', subjectId: 'sub_1', day: 0, period: 'morning', startTime: '08:30', endTime: '10:30', note: 'التفاضل والتكامل - تمارين', completed: true, isBreak: false },
+                    { id: 'ses_2', subjectId: 'sub_2', day: 0, period: 'afternoon', startTime: '16:00', endTime: '17:30', note: 'ميكانيكا الكم - ملخص الفصل 2', completed: false, isBreak: false },
+                    { id: 'ses_3', subjectId: 'sub_3', day: 1, period: 'evening', startTime: '20:00', endTime: '22:00', note: 'تطبيق عملي على هياكل البيانات', completed: true, isBreak: false },
+                    { id: 'ses_4', subjectId: 'sub_1', day: 2, period: 'afternoon', startTime: '16:30', endTime: '18:30', note: 'حل اختبارات سابقة', completed: false, isBreak: false },
+                    { id: 'ses_5', subjectId: 'sub_4', day: 3, period: 'morning', startTime: '09:00', endTime: '10:30', note: 'قراءة ومفردات أكاديمية', completed: false, isBreak: false },
+                    { id: 'ses_6', subjectId: 'sub_2', day: 4, period: 'evening', startTime: '20:00', endTime: '21:30', note: 'مراجعة القوانين الأساسية', completed: false, isBreak: false }
+                ]
+            };
+            saveState();
+            renderAll();
+            if (!silent) {
+                showToast('تم تحميل جدول تجريبي جاهز بنجاح!', 'success');
+            }
+        }
+
+        function clearAllData() {
+            state = { subjects: [], sessions: [] };
+            saveState();
+            renderAll();
+            closeConfirmModal();
+            showToast('تم تصفير الجدول والمواد بنجاح', 'info');
+        }
+
+        // ==========================================
+        // 4. حساب المدة الزمنية والإحصائيات
+        // ==========================================
+        function calculateDurationHours(start, end) {
+            if (!start || !end) return 1;
+            const [sh, sm] = start.split(':').map(Number);
+            const [eh, em] = end.split(':').map(Number);
+            let diff = (eh + em / 60) - (sh + sm / 60);
+            if (diff <= 0) diff = 1; // قيمة افتراضية في حال إدخال وقت غير منطقي
+            return Math.round(diff * 10) / 10;
+        }
+
+        function updateStats() {
+            let totalScheduled = 0;
+            let totalCompleted = 0;
+
+            state.sessions.forEach(ses => {
+                if (ses.isBreak) return;
+                const dur = calculateDurationHours(ses.startTime, ses.endTime);
+                totalScheduled += dur;
+                if (ses.completed) {
+                    totalCompleted += dur;
+                }
+            });
+
+            totalScheduled = Math.round(totalScheduled * 10) / 10;
+            totalCompleted = Math.round(totalCompleted * 10) / 10;
+            const percentage = totalScheduled > 0 ? Math.round((totalCompleted / totalScheduled) * 100) : 0;
+
+            document.getElementById('stat-scheduled').innerHTML = `${totalScheduled} <span class="text-xs font-normal text-slate-400">ساعة</span>`;
+            document.getElementById('stat-completed').innerHTML = `${totalCompleted} <span class="text-xs font-normal text-slate-400">ساعة</span>`;
+            document.getElementById('stat-percentage').textContent = `${percentage}%`;
+            document.getElementById('stat-progress-bar').style.width = `${percentage}%`;
+            document.getElementById('stat-subjects').innerHTML = `${state.subjects.length} <span class="text-xs font-normal text-slate-400">مواد</span>`;
+        }
+
+        // ==========================================
+        // 5. عرض المواد الدراسية (Subjects Rendering)
+        // ==========================================
+        function renderSubjects() {
+            const container = document.getElementById('subjects-list');
+            
+            if (state.subjects.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+                        <i data-lucide="folder-plus" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+                        <p class="text-xs font-bold text-slate-600 dark:text-slate-300">لا توجد مواد مضافة بعد</p>
+                        <p class="text-[11px] text-slate-400 mt-1">أضف موادك الدراسية لتبدأ في بناء جدولك الذكي</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            const priorityBadges = {
+                high: { text: 'أولوية عالية', classes: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400' },
+                medium: { text: 'متوسطة', classes: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400' },
+                low: { text: 'منخفضة', classes: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' }
+            };
+
+            container.innerHTML = state.subjects.map(sub => {
+                // حساب الساعات المنجزة لهذه المادة
+                const completedHours = state.sessions
+                    .filter(s => s.subjectId === sub.id && s.completed && !s.isBreak)
+                    .reduce((acc, s) => acc + calculateDurationHours(s.startTime, s.endTime), 0);
+                
+                const roundedCompleted = Math.round(completedHours * 10) / 10;
+                const progress = Math.min(100, Math.round((roundedCompleted / sub.targetHours) * 100));
+                const badge = priorityBadges[sub.priority] || priorityBadges.medium;
+
+                return `
+                    <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 hover:border-slate-300 dark:hover:border-slate-600 transition-all group">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm" style="background-color: ${sub.color}"></span>
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800 dark:text-white leading-tight">${sub.name}</h4>
+                                    <span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${badge.classes}">
+                                        ${badge.text}
+                                    </span>
+                                </div>
+                            </div>
+                            <button onclick="deleteSubject('${sub.id}')" title="حذف المادة" class="opacity-60 hover:opacity-100 p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-all">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- شريط تقدم المادة -->
+                        <div class="mt-2.5">
+                            <div class="flex justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                                <span>الإنجاز: ${roundedCompleted} / ${sub.targetHours} ساعة</span>
+                                <span class="font-bold" style="color: ${sub.color}">${progress}%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500" style="width: ${progress}%; background-color: ${sub.color}"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function handleAddSubject(e) {
+            e.preventDefault();
+            const name = document.getElementById('subj-name').value.trim();
+            const priority = document.getElementById('subj-priority').value;
+            const targetHours = parseFloat(document.getElementById('subj-hours').value) || 4;
+            const color = document.querySelector('input[name="subj-color"]:checked').value;
+
+            if (!name) return;
+
+            const newSubject = {
+                id: 'sub_' + Date.now(),
+                name,
+                priority,
+                targetHours,
+                color
+            };
+
+            state.subjects.push(newSubject);
+            saveState();
+            renderAll();
+            closeSubjectModal();
+            document.getElementById('subject-form').reset();
+            showToast(`تمت إضافة مادة "${name}" بنجاح`, 'success');
+        }
+
+        function deleteSubject(id) {
+            state.subjects = state.subjects.filter(s => s.id !== id);
+            state.sessions = state.sessions.filter(ses => ses.subjectId !== id);
+            saveState();
+            renderAll();
+            showToast('تم حذف المادة وجلساتها المرتبطة', 'info');
+        }
+
+        // ==========================================
+        // 6. عرض الجدول الأسبوعي التفاعلي (Schedule Grid)
+        // ==========================================
+        function renderScheduleGrid() {
+            const tbody = document.getElementById('schedule-grid-body');
+            
+            tbody.innerHTML = PERIODS.map(period => {
+                const dayCells = DAYS.map((dayName, dayIndex) => {
+                    // جلب الجلسات في هذا اليوم وهذه الفترة
+                    const cellSessions = state.sessions
+                        .filter(s => Number(s.day) === dayIndex && s.period === period.id)
+                        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+                    const sessionsHTML = cellSessions.map(ses => {
+                        if (ses.isBreak) {
+                            return `
+                                <div class="p-2 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-dashed border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] flex items-center justify-between gap-1 mb-1.5">
+                                    <div class="flex items-center gap-1.5 font-bold">
+                                        <i data-lucide="coffee" class="w-3.5 h-3.5 shrink-0"></i>
+                                        <span>استراحة ذهنية</span>
+                                    </div>
+                                    <button onclick="deleteSession('${ses.id}')" class="text-emerald-500 hover:text-rose-500">
+                                        <i data-lucide="x" class="w-3 h-3"></i>
+                                    </button>
+                                </div>
+                            `;
+                        }
+
+                        const subject = state.subjects.find(sub => sub.id === ses.subjectId) || {
+                            name: 'مادة محذوفة',
+                            color: '#94a3b8'
+                        };
+
+                        return `
+                            <div class="p-2.5 rounded-xl border transition-all mb-1.5 relative group ${ses.completed ? 'bg-slate-50/70 dark:bg-slate-800/30 border-slate-200 dark:border-slate-800 opacity-75' : 'bg-white dark:bg-slate-800/90 border-slate-200/90 dark:border-slate-700 shadow-sm hover:shadow-md'}"
+                                 style="border-right: 4px solid ${subject.color};">
+                                
+                                <div class="flex items-start justify-between gap-1.5">
+                                    <label class="flex items-start gap-1.5 cursor-pointer flex-1">
+                                        <input type="checkbox" ${ses.completed ? 'checked' : ''} onchange="toggleSessionComplete('${ses.id}')"
+                                               class="mt-0.5 rounded text-primary-600 focus:ring-primary-500 cursor-pointer">
+                                        <span class="text-xs font-extrabold leading-tight ${ses.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}">
+                                            ${subject.name}
+                                        </span>
+                                    </label>
+                                    
+                                    <!-- أزرار تعديل وحذف سريعة -->
+                                    <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button onclick="editSession('${ses.id}')" title="تعديل" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-primary-500">
+                                            <i data-lucide="edit-2" class="w-3 h-3"></i>
+                                        </button>
+                                        <button onclick="deleteSession('${ses.id}')" title="حذف" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950 text-slate-400 hover:text-rose-500">
+                                            <i data-lucide="trash" class="w-3 h-3"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mt-1.5 flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                                    <i data-lucide="clock" class="w-3 h-3"></i>
+                                    <span dir="ltr">${ses.startTime} - ${ses.endTime}</span>
+                                </div>
+
+                                ${ses.note ? `<p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${ses.note}</p>` : ''}
+                            </div>
+                        `;
+                    }).join('');
+
+                    return `
+                        <td class="p-2 align-top min-w-[135px] h-28 border-r border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors group/cell">
+                            <div class="flex flex-col h-full justify-between">
+                                <div>${sessionsHTML}</div>
+                                <button onclick="openSessionModal(${dayIndex}, '${period.id}')" 
+                                        class="w-full py-1 mt-1 rounded-lg border border-dashed border-transparent group-hover/cell:border-slate-300 dark:group-hover/cell:border-slate-700 text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50/50 dark:hover:bg-primary-950/30 text-[11px] font-bold flex items-center justify-center gap-1 opacity-0 group-hover/cell:opacity-100 transition-all">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                    <span>إضافة</span>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr>
+                        <td class="p-3 align-top bg-slate-50/50 dark:bg-slate-800/30">
+                            <div class="flex items-center gap-1.5 font-extrabold text-xs text-slate-700 dark:text-slate-200">
+                                <i data-lucide="${period.icon}" class="w-4 h-4 text-primary-500"></i>
+                                <span>${period.label}</span>
+                            </div>
+                            <span class="block text-[10px] text-slate-400 mt-1 font-medium" dir="ltr">${period.timeRange}</span>
+                        </td>
+                        ${dayCells}
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function handleSaveSession(e) {
+            e.preventDefault();
+            const id = document.getElementById('session-id').value;
+            const subjectId = document.getElementById('session-subject').value;
+            const day = parseInt(document.getElementById('session-day').value);
+            const period = document.getElementById('session-period').value;
+            const startTime = document.getElementById('session-start').value;
+            const endTime = document.getElementById('session-end').value;
+            const note = document.getElementById('session-note').value.trim();
+
+            if (!subjectId) {
+                showToast('يرجى إضافة مادة دراسية أولاً!', 'error');
+                return;
+            }
+
+            if (id) {
+                // تعديل جلسة موجودة
+                const index = state.sessions.findIndex(s => s.id === id);
+                if (index !== -1) {
+                    state.sessions[index] = { ...state.sessions[index], subjectId, day, period, startTime, endTime, note };
+                    showToast('تم تحديث الجلسة بنجاح', 'success');
+                }
+            } else {
+                // إضافة جلسة جديدة
+                state.sessions.push({
+                    id: 'ses_' + Date.now(),
+                    subjectId,
+                    day,
+                    period,
+                    startTime,
+                    endTime,
+                    note,
+                    completed: false,
+                    isBreak: false
+                });
+                showToast('تمت إضافة جلسة المذاكرة للجدول', 'success');
+            }
+
+            saveState();
+            renderAll();
+            closeSessionModal();
+        }
+
+        function toggleSessionComplete(id) {
+            const session = state.sessions.find(s => s.id === id);
+            if (session) {
+                session.completed = !session.completed;
+                saveState();
+                renderAll();
+                if (session.completed) {
+                    showToast('أحسنت! تم احتساب الجلسة ضمن إنجازك 🎉', 'success');
+                }
+            }
+        }
+
+        function deleteSession(id) {
+            state.sessions = state.sessions.filter(s => s.id !== id);
+            saveState();
+            renderAll();
+            showToast('تم حذف الجلسة', 'info');
+        }
+
+        function editSession(id) {
+            const session = state.sessions.find(s => s.id === id);
+            if (!session) return;
+
+            populateSubjectSelect();
+            document.getElementById('session-modal-title').textContent = 'تعديل جلسة المذاكرة';
+            document.getElementById('session-id').value = session.id;
+            document.getElementById('session-subject').value = session.subjectId;
+            document.getElementById('session-day').value = session.day;
+            document.getElementById('session-period').value = session.period;
+            document.getElementById('session-start').value = session.startTime;
+            document.getElementById('session-end').value = session.endTime;
+            document.getElementById('session-note').value = session.note || '';
+
+            const modal = document.getElementById('session-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // ==========================================
+        // 7. مولد الجدول الذكي (Smart Schedule Generator)
+        // ==========================================
+        function generateSmartSchedule() {
+            if (state.subjects.length === 0) {
+                showToast('أضف مادة واحدة على الأقل ليتمكن المولد الذكي من توزيعها!', 'error');
+                openSubjectModal();
+                return;
+            }
+
+            // ترتيب المواد حسب الأولوية (العالي أولاً)
+            const priorityWeight = { high: 3, medium: 2, low: 1 };
+            const sortedSubjects = [...state.subjects].sort((a, b) => priorityWeight[b.priority] - priorityWeight[a.priority]);
+
+            // بناء قائمة بالحصص المطلوبة بناءً على الساعات المستهدفة (كل جلسة = 1.5 ساعة)
+            let sessionPool = [];
+            sortedSubjects.forEach(sub => {
+                const sessionsCount = Math.max(1, Math.round(sub.targetHours / 1.5));
+                for (let i = 0; i < sessionsCount; i++) {
+                    sessionPool.push({
+                        subjectId: sub.id,
+                        priority: sub.priority,
+                        note: i === 0 ? 'تأسيس وفهم المفاهيم الأساسية' : (i === sessionsCount - 1 ? 'مراجعة شاملة وحل تطبيقات' : 'حل تمارين وتعمق في المادة')
+                    });
+                }
+            });
+
+            // مصفوفة الخانات المتاحة في الأسبوع (7 أيام × 4 فترات = 28 خانة)
+            // نفضل الفترات الصباحية والعصرية للمواد ذات الأولوية العالية
+            const preferredSlots = [];
+            for (let day = 0; day < 7; day++) {
+                // تجنب تكديس يوم الجمعة وجعله خفيفاً
+                const dayPeriods = day === 5 ? ['morning', 'evening'] : ['morning', 'afternoon', 'evening', 'noon'];
+                dayPeriods.forEach(periodId => {
+                    preferredSlots.push({ day, periodId });
+                });
+            }
+
+            // خلط ذكي مع الحفاظ على توزيع متوازن على الأيام
+            const newSessions = [];
+            let slotIndex = 0;
+            let consecutiveStudyCount = 0;
+
+            // توزيع الجلسات بالتناوب بين المواد حتى لا يدرس الطالب مادة واحدة طوال اليوم
+            let subjectQueues = {};
+            sortedSubjects.forEach(sub => {
+                subjectQueues[sub.id] = sessionPool.filter(item => item.subjectId === sub.id);
+            });
+
+            let hasMore = true;
+            while (hasMore && slotIndex < preferredSlots.length) {
+                hasMore = false;
+                for (const sub of sortedSubjects) {
+                    if (subjectQueues[sub.id].length > 0 && slotIndex < preferredSlots.length) {
+                        hasMore = true;
+                        const item = subjectQueues[sub.id].shift();
+                        const slot = preferredSlots[slotIndex];
+                        const periodObj = PERIODS.find(p => p.id === slot.periodId);
+
+                        newSessions.push({
+                            id: 'ses_smart_' + Date.now() + '_' + slotIndex,
+                            subjectId: item.subjectId,
+                            day: slot.day,
+                            period: slot.periodId,
+                            startTime: periodObj.defaultStart,
+                            endTime: periodObj.defaultEnd,
+                            note: item.note,
+                            completed: false,
+                            isBreak: false
+                        });
+
+                        consecutiveStudyCount++;
+                        slotIndex++;
+
+                        // إدراج استراحة تلقائية بعد كل 3 جلسات مذاكرة متتالية
+                        if (consecutiveStudyCount === 3 && slotIndex < preferredSlots.length) {
+                            const breakSlot = preferredSlots[slotIndex];
+                            newSessions.push({
+                                id: 'brk_' + Date.now() + '_' + slotIndex,
+                                subjectId: null,
+                                day: breakSlot.day,
+                                period: breakSlot.periodId,
+                                startTime: '17:00',
+                                endTime: '18:00',
+                                note: 'استراحة لتجديد النشاط',
+                                completed: false,
+                                isBreak: true
+                            });
+                            consecutiveStudyCount = 0;
+                            slotIndex++;
+                        }
+                    }
+                }
+            }
+
+            state.sessions = newSessions;
+            saveState();
+            renderAll();
+            showToast('تم توليد جدول مذاكرة ذكي متوازن مع فترات راحة تلقائية! ✨', 'success');
+        }
+
+        // ==========================================
+        // 8. مؤقت بومودورو التفاعلي + التنبيه الصوتي
+        // ==========================================
+        let pomoMode = 'study'; // 'study' | 'break'
+        let pomoSeconds = 25 * 60;
+        let pomoInterval = null;
+        let isPomoRunning = false;
+
+        function updatePomodoroDisplay() {
+            const mins = Math.floor(pomoSeconds / 60).toString().padStart(2, '0');
+            const secs = (pomoSeconds % 60).toString().padStart(2, '0');
+            document.getElementById('pomo-display').textContent = `${mins}:${secs}`;
+        }
+
+        function setPomodoroMode(mode) {
+            pausePomodoro();
+            pomoMode = mode;
+            pomoSeconds = mode === 'study' ? 25 * 60 : 5 * 60;
+            updatePomodoroDisplay();
+
+            const btnStudy = document.getElementById('btn-mode-study');
+            const btnBreak = document.getElementById('btn-mode-break');
+            const badge = document.getElementById('pomo-status-badge');
+            const subtitle = document.getElementById('pomo-subtitle');
+
+            if (mode === 'study') {
+                btnStudy.className = 'py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm transition-all';
+                btnBreak.className = 'py-1.5 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-all';
+                badge.textContent = 'جلسة مذاكرة';
+                badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400';
+                subtitle.textContent = 'ركّز على مهمة واحدة فقط الآن';
+            } else {
+                btnBreak.className = 'py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm transition-all';
+                btnStudy.className = 'py-1.5 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-all';
+                badge.textContent = 'وقت الاستراحة';
+                badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400';
+                subtitle.textContent = 'ابتعد عن الشاشة واشرب كوباً من الماء';
+            }
+        }
+
+        function togglePomodoro() {
+            if (isPomoRunning) {
+                pausePomodoro();
+            } else {
+                startPomodoro();
+            }
+        }
+
+        function startPomodoro() {
+            if (isPomoRunning) return;
+            isPomoRunning = true;
+            
+            const btn = document.getElementById('pomo-start-btn');
+            btn.classList.replace('bg-rose-500', 'bg-amber-500');
+            btn.classList.replace('hover:bg-rose-600', 'hover:bg-amber-600');
+            document.getElementById('pomo-start-text').textContent = 'إيقاف مؤقت';
+            document.getElementById('pomo-play-icon').setAttribute('data-lucide', 'pause');
+            lucide.createIcons();
+
+            pomoInterval = setInterval(() => {
+                if (pomoSeconds > 0) {
+                    pomoSeconds--;
+                    updatePomodoroDisplay();
+                } else {
+                    pausePomodoro();
+                    playCompletionSound();
+                    if (pomoMode === 'study') {
+                        showToast('انتهت جلسة المذاكرة! خذ استراحة 5 دقائق ☕', 'success');
+                        setPomodoroMode('break');
+                    } else {
+                        showToast('انتهت الاستراحة! لنعد للمذاكرة بتركيز 💪', 'info');
+                        setPomodoroMode('study');
+                    }
+                }
+            }, 1000);
+        }
+
+        function pausePomodoro() {
+            isPomoRunning = false;
+            clearInterval(pomoInterval);
+            
+            const btn = document.getElementById('pomo-start-btn');
+            btn.classList.replace('bg-amber-500', 'bg-rose-500');
+            btn.classList.replace('hover:bg-amber-600', 'hover:bg-rose-600');
+            document.getElementById('pomo-start-text').textContent = 'ابدأ الآن';
+            document.getElementById('pomo-play-icon').setAttribute('data-lucide', 'play');
+            lucide.createIcons();
+        }
+
+        function resetPomodoro() {
+            pausePomodoro();
+            pomoSeconds = pomoMode === 'study' ? 25 * 60 : 5 * 60;
+            updatePomodoroDisplay();
+        }
+
+        // نغمة تنبيه لطيفة باستخدام Tone.js بدون الحاجة لملفات خارجية
+        function playCompletionSound() {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    Tone.start();
+                    const synth = new Tone.Synth().toDestination();
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("C5", "8n", now);
+                    synth.triggerAttackRelease("E5", "8n", now + 0.15);
+                    synth.triggerAttackRelease("G5", "4n", now + 0.3);
+                }
+            } catch (e) {
+                console.log('تنبيه صوتي:', e);
+            }
+        }
+
+        // ==========================================
+        // 9. إدارة النوافذ المنبثقة والإشعارات (Modals & Toasts)
+        // ==========================================
+        function openSubjectModal() {
+            const modal = document.getElementById('subject-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('subj-name').focus();
+        }
+
+        function closeSubjectModal() {
+            const modal = document.getElementById('subject-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function populateSubjectSelect() {
+            const select = document.getElementById('session-subject');
+            if (state.subjects.length === 0) {
+                select.innerHTML = '<option value="">-- أضف مادة أولاً --</option>';
+            } else {
+                select.innerHTML = state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            }
+        }
+
+        function openSessionModal(dayIndex = 0, periodId = 'morning') {
+            if (state.subjects.length === 0) {
+                showToast('يرجى إضافة مادة دراسية أولاً قبل جدولة الجلسات', 'error');
+                openSubjectModal();
+                return;
+            }
+
+            populateSubjectSelect();
+            document.getElementById('session-modal-title').textContent = 'إضافة جلسة مذاكرة';
+            document.getElementById('session-id').value = '';
+            document.getElementById('session-day').value = dayIndex;
+            document.getElementById('session-period').value = periodId;
+            
+            const pObj = PERIODS.find(p => p.id === periodId) || PERIODS[0];
+            document.getElementById('session-start').value = pObj.defaultStart;
+            document.getElementById('session-end').value = pObj.defaultEnd;
+            document.getElementById('session-note').value = '';
+
+            const modal = document.getElementById('session-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSessionModal() {
+            const modal = document.getElementById('session-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 dark:bg-slate-700 text-white'
+            };
+
+            const icons = {
+                success: 'check-circle',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-bold fade-in pointer-events-auto max-w-xs`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // دالة التحديث الشاملة للواجهة
+        function renderAll() {
+            renderSubjects();
+            renderScheduleGrid();
+            updateStats();
+        }
+    </script>
+</body>
+</html>
